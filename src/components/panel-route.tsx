@@ -3,9 +3,12 @@ import { useMemo } from 'react';
 import { Link, useParams } from 'react-router';
 import { BackendClient } from '@/api/backend-client';
 import { PanelSessionProvider } from '@/auth/panel-session-provider';
+import { createDevMockFetch } from '@/dev/dev-mock-fetch';
+import { DEV_MOCK_PANEL_ID, shouldUseDevMock } from '@/dev/dev-mock';
 import { useInstanceRegistry } from '@/instances/use-instance-registry';
 import { PanelShell } from './panel-shell';
 import { Spinner } from './ui/spinner';
+import { StateScreen } from './ui/state-screen';
 
 /**
  * Loads the saved panel record for :instanceId, constructs the panel-scoped
@@ -27,9 +30,14 @@ export const PanelRoute = (): React.JSX.Element => {
     () => (id === undefined || origin === undefined ? null : { id, origin }),
     [id, origin],
   );
+  const useMockBackend =
+    identity !== null && shouldUseDevMock() && identity.id === DEV_MOCK_PANEL_ID;
   const client = useMemo(
-    () => (identity === null ? null : new BackendClient(identity.origin)),
-    [identity],
+    () =>
+      identity === null
+        ? null
+        : new BackendClient(identity.origin, useMockBackend ? createDevMockFetch() : undefined),
+    [identity, useMockBackend],
   );
 
   if (instanceQuery.isLoading) {
@@ -44,17 +52,14 @@ export const PanelRoute = (): React.JSX.Element => {
 
   if (!instance || identity === null || client === null) {
     return (
-      <main className="p-4 sm:p-8">
-        <section className="panel-surface mx-auto max-w-xl p-7">
-          <h1 className="page-title text-xl font-bold text-ink">Panel not found</h1>
-          <p className="mt-3 leading-7 text-ink-muted">
-            This saved panel is no longer available on this device.
-          </p>
-          <Link className="mt-5 inline-block text-accent" to="/">
+      <StateScreen kicker="[ PANEL ]" title="Panel not found">
+        <p className="pwa-state-copy">This saved panel is no longer available on this device.</p>
+        <div className="pwa-state-actions">
+          <Link className="mp-button mp-button-primary inline-flex items-center px-4 py-2 no-underline" to="/">
             Return to saved panels
           </Link>
-        </section>
-      </main>
+        </div>
+      </StateScreen>
     );
   }
 

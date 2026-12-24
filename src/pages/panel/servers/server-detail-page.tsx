@@ -10,8 +10,10 @@ import { createServerPoller } from './pollers';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { MetricTile } from '@/components/ui/metric-tile';
+import { PageHeading } from '@/components/ui/page-heading';
+import { ServerStatusChip } from '@/components/ui/server-status-chip';
 import { Spinner } from '@/components/ui/spinner';
-import { ServerStatusChip } from './server-list-page';
 
 type LifecycleAction = 'start' | 'stop' | 'restart';
 
@@ -39,9 +41,9 @@ const lifecycleErrorMessage = (error: unknown): string => {
 };
 
 const FieldValue = ({ label, value }: { label: string; value: string | number | boolean | null }): React.JSX.Element => (
-  <div className="min-w-0 border-t border-line pt-3">
-    <dt className="text-sm text-ink-faint">{label}</dt>
-    <dd className="mt-1 break-words font-mono text-sm font-bold text-ink">{value === null ? 'Not set' : String(value)}</dd>
+  <div className="pwa-fact">
+    <dt>{label}</dt>
+    <dd>{value === null ? 'Not set' : String(value)}</dd>
   </div>
 );
 
@@ -113,12 +115,27 @@ export const ServerDetailPage = (): React.JSX.Element => {
       setDeleteOpen(false);
       navigate(`/panel/${instanceId ?? panel.id}/servers`);
     },
-    onError: (error) => setFeedback(error instanceof BackendApiError && error.status === 404 ? unavailableCopy : getApiErrorMessage(error)),
+    onError: (error) =>
+      setFeedback(error instanceof BackendApiError && error.status === 404 ? unavailableCopy : getApiErrorMessage(error)),
   });
 
   if (!authenticated || !profile || !panel) return <Alert kind="info">Sign in to view this server.</Alert>;
-  if (detailQuery.isLoading) return <div className="flex items-center gap-3 text-ink-muted"><Spinner /> Loading server…</div>;
-  if (detailQuery.isError) return <Alert kind="error" title="Server unavailable">{detailQuery.error instanceof BackendApiError && detailQuery.error.status === 404 ? unavailableCopy : getApiErrorMessage(detailQuery.error)}</Alert>;
+  if (detailQuery.isLoading) {
+    return (
+      <p className="pwa-loading-row">
+        <Spinner /> Loading server…
+      </p>
+    );
+  }
+  if (detailQuery.isError) {
+    return (
+      <Alert kind="error" title="Server unavailable">
+        {detailQuery.error instanceof BackendApiError && detailQuery.error.status === 404
+          ? unavailableCopy
+          : getApiErrorMessage(detailQuery.error)}
+      </Alert>
+    );
+  }
   if (!detailQuery.data) return <Alert kind="error">{unavailableCopy}</Alert>;
 
   const server = detailQuery.data;
@@ -127,32 +144,149 @@ export const ServerDetailPage = (): React.JSX.Element => {
   const lifecyclePending = lifecycleMutation.isPending;
   const startDisabled = lifecyclePending || server.status !== 'STOPPED';
   const runningDisabled = lifecyclePending || server.status !== 'RUNNING';
+  const serverListPath = `/panel/${instanceId ?? panel.id}/servers`;
 
   return (
-    <section aria-labelledby="server-heading" className="grid gap-6">
-      <Link className="text-sm font-bold text-accent" to={`/panel/${instanceId ?? panel.id}/servers`}>← All servers</Link>
-      <div className="panel-surface p-5 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0"><p className="pixel-label text-xs text-accent">[ Server ]</p><h1 className="page-title mt-3 break-words text-3xl font-bold text-ink" id="server-heading">{server.name}</h1></div>
-          <ServerStatusChip status={server.status} />
-        </div>
-        <dl className="mt-7 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-          <FieldValue label="Provider" value={server.provider} /><FieldValue label="Version" value={server.version} /><FieldValue label="Port" value={server.port} />
-          <FieldValue label="Memory limit" value={`${server.memoryLimitMb} MB`} /><FieldValue label="Maximum players" value={server.maxPlayers} /><FieldValue label="Difficulty" value={server.difficulty} />
-          <FieldValue label="Game mode" value={server.gamemode} /><FieldValue label="PVP" value={server.pvp} /><FieldValue label="Online mode" value={server.onlineMode} />
-          <FieldValue label="View distance" value={server.viewDistance} /><FieldValue label="Allow flight" value={server.allowFlight} /><FieldValue label="Access type" value={server.accessType} />
-          <FieldValue label="MOTD" value={server.motd} /><FieldValue label="Level seed" value={server.levelSeed} /><FieldValue label="Owner ID" value={server.ownerId} />
-          <FieldValue label="Created" value={server.createdAt} /><FieldValue label="Last updated" value={server.updatedAt} />
-        </dl>
+    <section aria-labelledby="server-heading" className="pwa-page-stack">
+      <Link className="pwa-back-link" to={serverListPath}>
+        ← All servers
+      </Link>
+
+      <div className="pwa-overview-head">
+        <PageHeading
+          id="server-heading"
+          kicker="[ SERVER ]"
+          title={server.name}
+          description={`${server.provider} ${server.version} · Port ${server.port} · ${server.accessType} access`}
+        />
+        <ServerStatusChip status={server.status} />
       </div>
 
-      {canAttemptLifecycle ? <div className="panel-surface p-5"><h2 className="text-xl font-bold text-ink">Lifecycle</h2>{profile.role === 'MOD' ? <p className="mt-2 text-sm text-ink-muted">Your granted permissions determine whether a lifecycle action is accepted.</p> : null}<div className="mt-5 flex flex-wrap gap-3"><Button disabled={startDisabled} loading={lifecyclePending && lifecycleMutation.variables === 'start'} onClick={() => lifecycleMutation.mutate('start')}>Start</Button><Button variant="secondary" disabled={runningDisabled} loading={lifecyclePending && lifecycleMutation.variables === 'stop'} onClick={() => lifecycleMutation.mutate('stop')}>Stop</Button><Button variant="secondary" disabled={runningDisabled} loading={lifecyclePending && lifecycleMutation.variables === 'restart'} onClick={() => lifecycleMutation.mutate('restart')}>Restart</Button><Button variant="ghost" onClick={() => void detailQuery.refetch()} disabled={detailQuery.isFetching}>Refresh status</Button></div>{poller.exhausted() ? <p className="mt-4 text-sm text-warning" role="status">State not confirmed. Refresh status.</p> : null}</div> : null}
+      <div className="pwa-metric-grid pwa-metric-grid--three">
+        <MetricTile tone="green" label="MEMORY LIMIT" value={`${server.memoryLimitMb} MB`} detail="server allocation" />
+        <MetricTile tone="yellow" label="MAX PLAYERS" value={String(server.maxPlayers)} detail="configured capacity" />
+        <MetricTile tone="aqua" label="ACCESS TYPE" value={server.accessType} detail="visibility policy" />
+      </div>
 
-      {isAdmin ? <div className="panel-surface p-5"><h2 className="text-xl font-bold text-ink">Danger zone</h2><p className="mt-2 text-sm text-ink-muted">Delete this server only when it is no longer needed.</p><Button className="mt-4" variant="danger" onClick={() => setDeleteOpen(true)}>Delete server</Button></div> : null}
+      <section className="pwa-detail-panel" aria-labelledby="configuration-heading">
+        <div className="pwa-block-head">
+          <div>
+            <p className="pwa-panel-kicker">[ CONFIGURATION ]</p>
+            <h2 className="pwa-block-title" id="configuration-heading">
+              Server details
+            </h2>
+          </div>
+        </div>
+        <dl className="pwa-fact-grid">
+          <FieldValue label="Provider" value={server.provider} />
+          <FieldValue label="Version" value={server.version} />
+          <FieldValue label="Port" value={server.port} />
+          <FieldValue label="Memory limit" value={`${server.memoryLimitMb} MB`} />
+          <FieldValue label="Maximum players" value={server.maxPlayers} />
+          <FieldValue label="Difficulty" value={server.difficulty} />
+          <FieldValue label="Game mode" value={server.gamemode} />
+          <FieldValue label="PVP" value={server.pvp} />
+          <FieldValue label="Online mode" value={server.onlineMode} />
+          <FieldValue label="View distance" value={server.viewDistance} />
+          <FieldValue label="Allow flight" value={server.allowFlight} />
+          <FieldValue label="Access type" value={server.accessType} />
+          <FieldValue label="MOTD" value={server.motd} />
+          <FieldValue label="Level seed" value={server.levelSeed} />
+          <FieldValue label="Owner ID" value={server.ownerId} />
+          <FieldValue label="Created" value={server.createdAt} />
+          <FieldValue label="Last updated" value={server.updatedAt} />
+        </dl>
+      </section>
+
+      {canAttemptLifecycle ? (
+        <section className="pwa-detail-panel" aria-labelledby="lifecycle-heading">
+          <div className="pwa-block-head">
+            <div>
+              <p className="pwa-panel-kicker">[ LIFECYCLE ]</p>
+              <h2 className="pwa-block-title" id="lifecycle-heading">
+                Server controls
+              </h2>
+            </div>
+          </div>
+          {profile.role === 'MOD' ? (
+            <p className="pwa-panel-description">
+              Your granted permissions determine whether a lifecycle action is accepted.
+            </p>
+          ) : null}
+          <div className="pwa-state-actions">
+            <Button
+              disabled={startDisabled}
+              loading={lifecyclePending && lifecycleMutation.variables === 'start'}
+              onClick={() => lifecycleMutation.mutate('start')}
+            >
+              Start
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={runningDisabled}
+              loading={lifecyclePending && lifecycleMutation.variables === 'stop'}
+              onClick={() => lifecycleMutation.mutate('stop')}
+            >
+              Stop
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={runningDisabled}
+              loading={lifecyclePending && lifecycleMutation.variables === 'restart'}
+              onClick={() => lifecycleMutation.mutate('restart')}
+            >
+              Restart
+            </Button>
+            <Button variant="ghost" onClick={() => void detailQuery.refetch()} disabled={detailQuery.isFetching}>
+              Refresh status
+            </Button>
+          </div>
+          {poller.exhausted() ? (
+            <p className="pwa-panel-description text-warning" role="status">
+              State not confirmed. Refresh status.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {isAdmin ? (
+        <section className="pwa-detail-panel" aria-labelledby="danger-heading">
+          <div className="pwa-block-head">
+            <div>
+              <p className="pwa-panel-kicker text-gold">[ DANGER ZONE ]</p>
+              <h2 className="pwa-block-title" id="danger-heading">
+                Remove this server
+              </h2>
+            </div>
+          </div>
+          <p className="pwa-panel-description">Delete this server only when it is no longer needed.</p>
+          <div className="pwa-state-actions">
+            <Button variant="danger" onClick={() => setDeleteOpen(true)}>
+              Delete server
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
       <AccessSection serverId={server.id} accessType={server.accessType} />
-      {feedback ? <Alert kind="info" role="status" title="Server update">{feedback}</Alert> : null}
-      <ConfirmDialog open={deleteOpen} title="Delete this server?" confirmLabel="Delete server" danger busy={deleteMutation.isPending} onConfirm={() => deleteMutation.mutate()} onCancel={() => setDeleteOpen(false)}>
-        <p><strong>{server.name}</strong> will be deleted. Deletion is synchronous despite the 202 response: the panel has completed container and database deletion before responding.</p>
+      {feedback ? (
+        <Alert kind="info" role="status" title="Server update">
+          {feedback}
+        </Alert>
+      ) : null}
+      <ConfirmDialog
+        open={deleteOpen}
+        title="Delete this server?"
+        confirmLabel="Delete server"
+        danger
+        busy={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate()}
+        onCancel={() => setDeleteOpen(false)}
+      >
+        <p>
+          <strong>{server.name}</strong> will be deleted. Deletion is synchronous despite the 202
+          response: the panel has completed container and database deletion before responding.
+        </p>
         <p className="mt-3">The world data directory is retained on the host.</p>
       </ConfirmDialog>
     </section>

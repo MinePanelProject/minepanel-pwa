@@ -27,7 +27,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`mp-button ${variant === 'primary' ? 'mp-button-primary' : ''} ${variant === 'secondary' ? 'mp-button-secondary' : ''} inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 border-2 px-4 py-2 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${variantClasses[variant]} ${className ?? ''}`}
+      className={`mp-button ${variant === 'primary' ? 'mp-button-primary' : ''} ${variant === 'secondary' ? 'mp-button-secondary' : ''} inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 border-2 px-4 py-2 transition disabled:cursor-not-allowed disabled:opacity-60 ${variantClasses[variant]} ${className ?? ''}`}
       {...rest}
     >
       {loading && <Spinner />}

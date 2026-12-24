@@ -66,6 +66,9 @@ registered as an authorized JavaScript origin.
 
 Notes:
 
+* Development builds prepend one pinned in-memory mock panel (`Stonepine Survival`) backed by the
+  in-browser mock fetch shim in `src/dev/`. It is not written to IndexedDB, is hidden in production and
+  test builds, and real panels added through the form are stored normally after it.
 * `localhost` is the only non-HTTPS origin accepted, and only in development builds
   (`import.meta.env.DEV`). Production validation rejects it.
 * A backend on a plain HTTP LAN address cannot be added from a production build of the dashboard,

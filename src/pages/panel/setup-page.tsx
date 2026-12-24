@@ -7,6 +7,7 @@ import { usePanelSession } from '@/auth/panel-session-context';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import { PageHeading } from '@/components/ui/page-heading';
 import { Spinner } from '@/components/ui/spinner';
 
 export const SetupPage = (): React.JSX.Element => {
@@ -70,18 +71,34 @@ export const SetupPage = (): React.JSX.Element => {
   if (!ready) return <Alert kind="warning" title="Panel setup unavailable">This browser or panel configuration cannot safely complete hosted setup.</Alert>;
   if (status.isLoading) return <span className="flex items-center gap-2 text-sm text-ink-muted"><Spinner />Checking panel setup</span>;
   if (status.isError) return <Alert kind="error">{getApiErrorMessage(status.error)}</Alert>;
-  if (status.data?.nextStep === 'complete') return <section className="grid max-w-md gap-4 panel-surface p-6"><h1 className="page-title">Panel already set up</h1><p className="text-sm text-ink-muted">An administrator already exists for this panel.</p><Button onClick={returnToSignIn}>Go to sign in</Button></section>;
+  if (status.data?.nextStep === 'complete') {
+    return (
+      <section className="pwa-detail-panel mx-auto w-full max-w-md">
+        <PageHeading
+          kicker="[ SETUP ]"
+          title="Panel already set up"
+          description="An administrator already exists for this panel."
+        />
+        <Button onClick={returnToSignIn}>Go to sign in</Button>
+      </section>
+    );
+  }
 
   return (
-    <section className="mx-auto grid w-full max-w-md gap-6 panel-surface p-6 umami-replay-block" aria-labelledby="setup-heading">
-      <div><h1 className="page-title" id="setup-heading">Create first administrator</h1><p className="mt-2 text-sm text-ink-muted">Enter the setup token supplied by the panel operator. It is cleared as soon as this request finishes.</p></div>
+    <section className="pwa-detail-panel umami-replay-block mx-auto w-full max-w-md" aria-labelledby="setup-heading">
+      <PageHeading
+        id="setup-heading"
+        kicker="[ SETUP ]"
+        title="Create first administrator"
+        description="Enter the setup token supplied by the panel operator. It is cleared as soon as this request finishes."
+      />
       {error ? <Alert kind="error" role="alert">{error}</Alert> : null}
       <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
         <Field id="setup-email" label="Email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
         <Field id="setup-username" label="Username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required />
-        <label className="grid gap-2" htmlFor="setup-token">
-          <span className="font-bold text-ink">Setup token</span>
-          <input ref={tokenRef} id="setup-token" type="password" autoComplete="off" required className="mp-field w-full px-4 py-3 font-mono text-sm text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none" />
+        <label className="pwa-field" htmlFor="setup-token">
+          <span className="pwa-field-label">Setup token</span>
+          <input ref={tokenRef} id="setup-token" type="password" autoComplete="off" required className="pwa-field-input" />
         </label>
         <Field id="setup-password" label="Administrator password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
         <Button type="submit" loading={busy}>Create administrator</Button>

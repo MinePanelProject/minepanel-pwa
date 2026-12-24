@@ -4,6 +4,7 @@ import { usePanelSession, useSessionController } from '@/auth/panel-session-cont
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import { PageHeading } from '@/components/ui/page-heading';
 
 export const PasswordChangePage = (): React.JSX.Element => {
   const { client } = usePanelSession();
@@ -37,8 +38,13 @@ export const PasswordChangePage = (): React.JSX.Element => {
   };
 
   return (
-    <section className="mx-auto grid w-full max-w-md gap-6 panel-surface p-6 umami-replay-block" aria-labelledby="recovery-heading">
-      <div className="grid gap-2"><h1 className="page-title" id="recovery-heading">Set a new password</h1><p className="text-sm text-ink-muted">A password change is required before this account can continue. Your identity is unavailable until the change is complete.</p></div>
+    <section className="pwa-detail-panel umami-replay-block mx-auto w-full max-w-md" aria-labelledby="recovery-heading">
+      <PageHeading
+        id="recovery-heading"
+        kicker="[ ACCOUNT RECOVERY ]"
+        title="Set a new password"
+        description="A password change is required before this account can continue. Your identity is unavailable until the change is complete."
+      />
       {error ? <Alert kind="error" role="alert">{error}</Alert> : null}
       <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
         <Field id="recovery-old-password" label="Temporary password" type="password" autoComplete="current-password" value={oldPassword} onChange={(event) => setOldPassword(event.target.value)} required />

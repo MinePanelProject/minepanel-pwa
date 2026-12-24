@@ -6,6 +6,7 @@ import { panelKeys } from '@/api/query-keys';
 import { isSystemStats } from '@/api/types';
 import type { SystemStats } from '@/api/types';
 import { usePanelSession } from '@/auth/panel-session-context';
+import { DEV_MOCK_PANEL_ID, DEV_MOCK_STATS, shouldUseDevMock } from '@/dev/dev-mock';
 
 const disabledStatsKey = ['system-stats', 'disabled'] as const;
 
@@ -42,6 +43,8 @@ export const useSystemStats = (): SystemStatsState => {
   const panelId = panel?.id ?? '';
   const panelOrigin = panel?.origin ?? '';
   const profileId = profile?.id ?? '';
+  const devMock = shouldUseDevMock() && panelId === DEV_MOCK_PANEL_ID;
+  const devMockTimestamp = useMemo(() => (devMock ? Date.now() : 0), [devMock]);
   const statsKey = useMemo(
     () => (panel && profile ? panelKeys.systemStats(panel, profile.id) : disabledStatsKey),
     [panel, profile],
@@ -55,7 +58,8 @@ export const useSystemStats = (): SystemStatsState => {
     session.client !== null &&
     session.info?.api.protocolVersion === 1 &&
     session.info.capabilities.auth.partitionedCookies &&
-    !session.info.capabilities.realtime.websocketTicket;
+    !session.info.capabilities.realtime.websocketTicket &&
+    !devMock;
 
   const statsQuery = useQuery({
     queryKey: statsKey,
@@ -158,9 +162,13 @@ export const useSystemStats = (): SystemStatsState => {
   }, [canConnect]);
 
   return {
-    stats: statsQuery.data,
-    lastUpdatedAt: statsQuery.data === undefined ? 0 : statsQuery.dataUpdatedAt,
-    connection: connectionSnapshot.identity === identity ? connectionSnapshot.state : 'idle',
+    stats: devMock ? DEV_MOCK_STATS : statsQuery.data,
+    lastUpdatedAt: devMock ? devMockTimestamp : statsQuery.data === undefined ? 0 : statsQuery.dataUpdatedAt,
+    connection: devMock
+      ? 'connected'
+      : connectionSnapshot.identity === identity
+        ? connectionSnapshot.state
+        : 'idle',
     reconnect,
   };
 };

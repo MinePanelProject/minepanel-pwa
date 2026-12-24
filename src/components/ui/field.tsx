@@ -19,9 +19,6 @@ type SelectFieldProps = FieldBase &
     children: ReactNode;
   };
 
-const sharedFieldClasses =
-  'mp-field w-full border-2 border-line-strong bg-bg px-4 py-3 font-mono text-sm text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none aria-invalid:border-danger';
-
 /**
  * Labeled form control. `error` renders an accessible inline message and
  * marks the control `aria-invalid`. Autocomplete attributes pass through for
@@ -34,15 +31,15 @@ export const Field = (props: TextFieldProps | SelectFieldProps): React.JSX.Eleme
   const ariaDescribedBy = describedBy ?? errorId ?? hintId;
 
   return (
-    <label className="grid gap-2" htmlFor={id}>
-      <span className="font-bold text-ink">{label}</span>
+    <label className="pwa-field" htmlFor={id}>
+      <span className="pwa-field-label">{label}</span>
       {'as' in props && props.as === 'select' ? (
         <select
           {...props}
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={ariaDescribedBy}
-          className={`${sharedFieldClasses} cursor-pointer ${props.className ?? ''}`}
+          className={`pwa-field-input cursor-pointer ${props.className ?? ''}`}
         />
       ) : (
         <input
@@ -50,15 +47,15 @@ export const Field = (props: TextFieldProps | SelectFieldProps): React.JSX.Eleme
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={ariaDescribedBy}
-          className={`${sharedFieldClasses} ${props.className ?? ''}`}
+          className={`pwa-field-input ${props.className ?? ''}`}
         />
       )}
       {error ? (
-        <span className="text-sm font-bold text-danger" id={errorId} role="alert">
+        <span className="pwa-field-error" id={errorId} role="alert">
           {error}
         </span>
       ) : hint ? (
-        <span className="text-sm text-ink-muted" id={hintId}>
+        <span className="pwa-field-hint" id={hintId}>
           {hint}
         </span>
       ) : null}

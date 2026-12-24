@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
 import { getProbeErrorMessage } from '@/api/errors';
 import { panelKeys } from '@/api/query-keys';
 import { usePanelSession } from '@/auth/panel-session-context';
 import type { ShellSession } from '@/auth/panel-session-context';
 import { Alert } from '@/components/ui/alert';
+import { MetricTile } from '@/components/ui/metric-tile';
+import { PageHeading } from '@/components/ui/page-heading';
+import { SectionCard } from '@/components/ui/section-card';
 import { SystemMetricsPanel } from '@/components/system-metrics-panel';
 
 export const OverviewPage = (): React.JSX.Element => {
@@ -44,57 +46,78 @@ export const OverviewPage = (): React.JSX.Element => {
   const infoError = infoQuery.error ?? session.infoError;
 
   return (
-    <div className="grid gap-6">
-      <section className="panel-surface grid gap-5 p-5 sm:p-6" aria-labelledby="panel-overview-heading">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="pwa-page-stack" aria-labelledby="panel-overview-heading">
+      <div className="pwa-overview-topline">
+        <span className="pwa-breadcrumb">PANEL / OVERVIEW</span>
+        <p className="pwa-connected-note" aria-live="polite">
+          <span className={connection.className} aria-hidden="true" />
+          {connection.label}
+        </p>
+      </div>
+
+      <PageHeading
+        id="panel-overview-heading"
+        kicker="[ OVERVIEW ]"
+        title={info?.name ?? panel.origin}
+        description="Operator view for the selected backend. Profiles, access and lifecycle stay panel-scoped."
+      />
+
+      {infoError ? (
+        <Alert kind="warning" title="Panel information unavailable">
+          {getProbeErrorMessage(infoError)}
+        </Alert>
+      ) : null}
+
+      {info ? (
+        <div className="pwa-metric-grid pwa-metric-grid--three">
+          <MetricTile
+            tone="green"
+            label="VERSION"
+            value={info.version}
+            detail="backend version"
+          />
+          <MetricTile
+            tone="aqua"
+            label="API PROTOCOL"
+            value={`Protocol ${info.api.protocolVersion}`}
+            detail="compatibility contract"
+          />
+          <MetricTile
+            tone={info.capabilities.auth.partitionedCookies ? 'green' : 'yellow'}
+            label="HOSTED COOKIES"
+            value={info.capabilities.auth.partitionedCookies ? 'Available' : 'Unavailable'}
+            detail="partitioned cookie capability"
+          />
+        </div>
+      ) : (
+        <p className="pwa-empty-inline">Loading public panel information…</p>
+      )}
+
+      <section className="pwa-sections-block" aria-labelledby="panel-sections-heading">
+        <div className="pwa-block-head">
           <div>
-            <p className="pixel-label text-accent">[ Selected panel ]</p>
-            <h1 className="page-title mt-3 text-2xl font-bold text-ink" id="panel-overview-heading">
-              {info?.name ?? panel.origin}
-            </h1>
-            <p className="mt-2 break-all font-mono text-sm text-ink-muted">{panel.origin}</p>
+            <p className="pwa-panel-kicker">[ PANEL SECTIONS ]</p>
+            <h2 className="pwa-block-title" id="panel-sections-heading">
+              Move through this panel
+            </h2>
           </div>
-          <p className="flex items-center gap-2 text-sm font-bold text-ink" aria-live="polite">
-            <span className={connection.className} aria-hidden="true" />
-            {connection.label}
-          </p>
         </div>
-
-        {infoError ? (
-          <Alert kind="warning" title="Panel information unavailable">
-            {getProbeErrorMessage(infoError)}
-          </Alert>
-        ) : null}
-
-        {info ? (
-          <dl className="grid gap-3 border-t border-line pt-5 sm:grid-cols-2 lg:grid-cols-3">
-            <OverviewFact label="Version" value={info.version} />
-            <OverviewFact label="API protocol" value={`Protocol ${info.api.protocolVersion}`} />
-            <OverviewFact
-              label="Hosted cookies"
-              value={info.capabilities.auth.partitionedCookies ? 'Available' : 'Unavailable'}
-            />
-          </dl>
-        ) : (
-          <p className="text-sm text-ink-muted">Loading public panel information…</p>
-        )}
-      </section>
-
-      <section className="grid gap-4" aria-labelledby="panel-sections-heading">
-        <div>
-          <p className="pixel-label text-accent">[ Navigate ]</p>
-          <h2 className="section-title mt-2 text-xl font-bold text-ink" id="panel-sections-heading">
-            Panel sections
-          </h2>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <SectionLink to={`/panel/${panel.id}/servers`} title="Servers" detail="View and manage servers you can access." />
-          <SectionLink to={`/panel/${panel.id}/account`} title="Account" detail="Profile, security, and browser sessions." />
+        <div className="pwa-section-grid">
+          <SectionCard
+            to={`/panel/${panel.id}/servers`}
+            title="Servers"
+            detail="View and manage servers you can access."
+          />
+          <SectionCard
+            to={`/panel/${panel.id}/account`}
+            title="Account"
+            detail="Profile details and security for this panel."
+          />
           {admin ? (
-            <SectionLink
+            <SectionCard
               to={`/panel/${panel.id}/admin/users`}
               title="Administration"
-              detail="Manage users and MOD permissions."
+              detail="Manage users, approvals and MOD permissions."
             />
           ) : null}
         </div>
@@ -118,17 +141,3 @@ const connectionPresentation = (
   }
   return { label: 'Checking panel connection', className: 'status-dot status-dot--warning' };
 };
-
-const OverviewFact = ({ label, value }: { label: string; value: string }): React.JSX.Element => (
-  <div className="border border-line bg-bg p-3">
-    <dt className="pixel-label text-ink-muted">{label}</dt>
-    <dd className="mt-2 font-bold text-ink">{value}</dd>
-  </div>
-);
-
-const SectionLink = ({ to, title, detail }: { to: string; title: string; detail: string }): React.JSX.Element => (
-  <Link className="overview-section-link panel-surface-raised block p-4 transition hover:border-accent" to={to}>
-    <h3 className="font-bold text-ink">{title}</h3>
-    <p className="mt-2 leading-6 text-ink-muted">{detail}</p>
-  </Link>
-);

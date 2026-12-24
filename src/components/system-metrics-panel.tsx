@@ -1,5 +1,6 @@
-import { Button } from '@/components/ui/button';
 import { usePanelSession } from '@/auth/panel-session-context';
+import { Button } from '@/components/ui/button';
+import { MetricTile } from '@/components/ui/metric-tile';
 import { useSystemStats } from '@/realtime/system-stats';
 
 const formatStorage = (valueMb: number): string => {
@@ -35,35 +36,55 @@ export const SystemMetricsPanel = (): React.JSX.Element | null => {
   }
 
   return (
-    <section className="panel-surface grid gap-5 p-5" aria-labelledby="system-metrics-heading">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="pwa-telemetry-block" aria-labelledby="system-metrics-heading">
+      <div className="pwa-block-head">
         <div>
-          <p className="pixel-label text-accent">[ System telemetry ]</p>
-          <h2 className="mt-2 text-xl font-bold text-ink" id="system-metrics-heading">
+          <p className="pwa-panel-kicker">[ HOST TELEMETRY ]</p>
+          <h2 className="pwa-block-title" id="system-metrics-heading">
             Host metrics
           </h2>
-          <p className="mt-1 text-sm leading-6 text-ink-muted">Display telemetry only; it does not authorize actions.</p>
+          <p className="pwa-panel-description">Display telemetry only; it does not authorize actions.</p>
         </div>
-        <p className="flex items-center gap-2 text-sm font-bold text-ink" aria-live="polite">
+        <p className="pwa-connection-note" aria-live="polite">
           <span className={connectionClass[metrics.connection]} aria-hidden="true" />
           {connectionCopy[metrics.connection]}
         </p>
       </div>
 
       {metrics.stats ? (
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-live="polite">
-          <Metric label="Total RAM" value={formatStorage(metrics.stats.totalRamMb)} />
-          <Metric label="Used RAM" value={formatStorage(metrics.stats.usedRamMb)} />
-          <Metric label="Free disk" value={formatStorage(metrics.stats.freeDiskMb)} />
-          <Metric label="CPU count" value={String(metrics.stats.cpuCount)} />
-        </dl>
+        <div className="pwa-metric-grid" aria-live="polite">
+          <MetricTile
+            tone="green"
+            label="TOTAL RAM"
+            value={formatStorage(metrics.stats.totalRamMb)}
+            detail="host memory capacity"
+          />
+          <MetricTile
+            tone="yellow"
+            label="USED RAM"
+            value={formatStorage(metrics.stats.usedRamMb)}
+            detail="across active servers"
+          />
+          <MetricTile
+            tone="aqua"
+            label="FREE DISK"
+            value={formatStorage(metrics.stats.freeDiskMb)}
+            detail="on the host volume"
+          />
+          <MetricTile
+            tone="green"
+            label="CPU COUNT"
+            value={String(metrics.stats.cpuCount)}
+            detail="available to the panel"
+          />
+        </div>
       ) : (
-        <p className="border border-line bg-bg p-4 text-sm text-ink-muted" aria-live="polite">
+        <p className="pwa-empty-inline" aria-live="polite">
           No live metrics are available yet.
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted">
+      <div className="pwa-telemetry-foot">
         <p>
           Last updated:{' '}
           {metrics.lastUpdatedAt > 0 ? (
@@ -83,10 +104,3 @@ export const SystemMetricsPanel = (): React.JSX.Element | null => {
     </section>
   );
 };
-
-const Metric = ({ label, value }: { label: string; value: string }): React.JSX.Element => (
-  <div className="border border-line bg-bg p-3">
-    <dt className="pixel-label text-ink-muted">{label}</dt>
-    <dd className="mt-2 text-lg font-bold text-ink">{value}</dd>
-  </div>
-);
