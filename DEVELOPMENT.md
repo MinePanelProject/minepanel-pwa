@@ -30,9 +30,10 @@ Install with `bun install --frozen-lockfile`; keep `bun.lock` synchronized when 
 | Production build | `bun run build` (`tsc -b` then `vite build` → `dist/`) |
 | Typecheck | `bun run typecheck` |
 | Lint (zero warnings) | `bun run lint` |
-| Unit tests | `bun run test` (Vitest, jsdom) |
+| Unit tests (Vitest, jsdom, `src/**/*.spec.ts(x)`) | `bun run test` |
 | Preview the build | `bun run preview` |
 | Documentation integrity | `bun run check:docs` |
+| Gate script tests (`node --test`) | `bun run test:scripts` |
 | Install the local pre-push hook | `bun run hooks:install` |
 | Verify the local pre-push hook | `bun run hooks:check` |
 
@@ -40,15 +41,18 @@ CI (`.github/workflows/ci.yml`) classifies the changed paths first and then runs
 
 | Changed paths | Jobs |
 |---------------|------|
-| Documentation only (`README.md`, `SPEC.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `DEVELOPMENT.md`, `AGENTS.md`, `LICENSE`, `docs/**`, `.github/FUNDING.yml`, `.vscode/**`) | `docs` — `bun run check:docs` (relative Markdown links, repository paths quoted in the docs, `roadmap.json` structure) |
-| Anything else | `test` — `bun install --frozen-lockfile`, `typecheck`, `lint`, `test`, `build`, `check:docs` |
+| Documentation only (`README.md`, `SPEC.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `DEVELOPMENT.md`, `AGENTS.md`, `LICENSE`, `docs/**`, `.github/FUNDING.yml`, `.vscode/**`) | `docs` — `bun run check:docs` (inline, reference-style, angle-bracket and root-absolute Markdown links, repository paths quoted in the docs including `path:line`, `roadmap.json` structure) and `bun run test:scripts` |
+| Anything else | `test` — `bun install --frozen-lockfile`, `typecheck`, `lint`, `test`, `build`, `check:docs`, `test:scripts` |
 
 `roadmap.json` is deliberately not documentation-only for CI: it is the machine-readable projection
-consumed by `minepanel-site`, so a change to it runs the full gate. Unknown or unclassifiable diffs
-(tag pushes, missing base commit, diff failure) fall back to running both jobs. Pull-request runs
-cancel superseded runs of the same ref; pushes to `master` serialize so an in-flight validation is
-never cancelled. The Bun install cache (`~/.bun/install/cache`) is cached by `bun.lock` hash in the
-`test` job. The `gate` job is the single always-run aggregate status for branch protection.
+consumed by `minepanel-site`, so a change to it runs the full gate. An empty diff never leaves every
+job skipped: the classifier falls back to `code=true` when neither selector matched, and the `gate`
+job rejects a run where no gate was selected (`code` and `docs` both false), a selected job that did
+not succeed, and an unselected job that was not `skipped`. Unknown or unclassifiable diffs (tag
+pushes, missing base commit, diff failure) fall back to running both jobs. Pull-request runs cancel
+superseded runs of the same ref; pushes to `master` serialize so an in-flight validation is never
+cancelled. The Bun install cache (`~/.bun/install/cache`) is cached by `bun.lock` hash in the `test`
+job. The `gate` job is the single always-run aggregate status for branch protection.
 
 ---
 
@@ -136,18 +140,22 @@ hooks are archived as `pre-push.pre-minepanel-legacy-<hash>` and never run. Neve
 with `--no-verify`: CI remains the authority.
 
 The hook validates the outgoing OID(s) reported by git on stdin, materialised in a temporary
-detached worktree, so a dirty checkout or `HEAD != tip` is fine:
+detached worktree, so a dirty checkout or `HEAD != tip` is fine. The pushed tree's own
+`scripts/check-docs.mjs` runs against the pushed tree; a target tree that lacks the tracked hook or
+the checker fails closed instead of skipping validation:
 
 | Classified change | Hook tier |
 |-------------------|-----------|
-| Documentation only (same list as CI) | `check:docs` |
+| Documentation only (same list as CI) | `check:docs` (coverage `docs`) |
 | Anything else, new branches, tags, multiple refs, unknown base | `bun install --frozen-lockfile`, `check:docs`, `typecheck`, `lint`, `test`, `build` |
 
+The per-repository lock is only reclaimed when its recorded pid is no longer alive (a live pid is
+respected however long it runs); a corrupt lock without a usable pid is reclaimed after 15 minutes.
 Successful runs are cached per commit under
 `${XDG_CACHE_HOME:-~/.cache}/minepanel-pre-push/pwa-<repo-key>/cache/<tier>/`; the key covers the OID,
-the changed paths, the hook files and the local Node/Bun versions. Failures are never cached. The
-Playwright-free gates above are the whole local gate for this repository: there is no browser or
-network dependency in `minepanel-pwa`.
+the changed paths, the hook and checker files read from the pushed OID tree (not the working tree)
+and the local Node/Bun versions. Failures are never cached. The Playwright-free gates above are the
+whole local gate for this repository: there is no browser or network dependency in `minepanel-pwa`.
 
 ---
 

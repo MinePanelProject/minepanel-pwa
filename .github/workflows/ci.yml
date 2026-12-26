@@ -72,6 +72,12 @@ jobs:
               done <<< "$files"
             fi
           fi
+          # An empty diff (or an event with no changed paths) must never leave
+          # every job skipped: fall back to the full code gate, which also runs
+          # check:docs.
+          if [ "$code" = "false" ] && [ "$docs" = "false" ]; then
+            code=true
+          fi
           if [ "$all" = "true" ]; then
             code=true
             docs=true
@@ -95,6 +101,9 @@ jobs:
 
       - name: Documentation integrity (links, doc paths, roadmap.json)
         run: bun run check:docs
+
+      - name: Gate script tests
+        run: bun run test:scripts
 
   test:
     needs: changes
@@ -136,29 +145,46 @@ jobs:
       - name: Documentation integrity (links, doc paths, roadmap.json)
         run: bun run check:docs
 
+      - name: Gate script tests
+        run: bun run test:scripts
+
   gate:
     if: always()
     needs: [changes, docs, test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require every selected job to succeed
+      - name: Require at least one selected gate and every selected job to succeed
         env:
           CHANGES: ${{ needs.changes.result }}
+          CODE_SELECTED: ${{ needs.changes.outputs.code }}
+          DOCS_SELECTED: ${{ needs.changes.outputs.docs }}
           DOCS: ${{ needs.docs.result }}
           TEST: ${{ needs.test.result }}
         run: |
           set -euo pipefail
-          echo "changes=$CHANGES docs=$DOCS test=$TEST"
+          echo "changes=$CHANGES code_selected=$CODE_SELECTED docs_selected=$DOCS_SELECTED docs=$DOCS test=$TEST"
           if [ "$CHANGES" != "success" ]; then
             echo "changes job did not succeed" >&2
             exit 1
           fi
-          if [ "$TEST" != "success" ] && [ "$TEST" != "skipped" ]; then
-            echo "test job did not succeed" >&2
+          # Never accept a run where every gate was skipped.
+          if [ "$CODE_SELECTED" != "true" ] && [ "$DOCS_SELECTED" != "true" ]; then
+            echo "no gate was selected (code=$CODE_SELECTED docs=$DOCS_SELECTED)" >&2
             exit 1
           fi
-          if [ "$DOCS" != "success" ] && [ "$DOCS" != "skipped" ]; then
-            echo "docs job did not succeed" >&2
-            exit 1
-          fi
+          require_selected() {
+            name="$1"; selected="$2"; result="$3"
+            if [ "$selected" = "true" ]; then
+              if [ "$result" != "success" ]; then
+                echo "$name job was selected but did not succeed: $result" >&2
+                exit 1
+              fi
+            elif [ "$result" != "skipped" ]; then
+              echo "$name job was not selected but reported: $result" >&2
+              exit 1
+            fi
+          }
+          require_selected docs "$DOCS_SELECTED" "$DOCS"
+          require_selected test "$CODE_SELECTED" "$TEST"
+

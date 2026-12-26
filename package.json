@@ -15,6 +15,7 @@
     "typecheck": "tsc -b --pretty false",
     "preview": "vite preview",
     "check:docs": "node scripts/check-docs.mjs",
+    "test:scripts": "node --test scripts/*.test.mjs",
     "hooks:install": "node scripts/install-git-hooks.mjs --install",
     "hooks:check": "node scripts/install-git-hooks.mjs --check"
   },

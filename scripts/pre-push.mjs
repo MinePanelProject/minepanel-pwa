@@ -22,7 +22,9 @@ const OID_PATTERN = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const ZERO_OID = /^0+$/;
 const COMMAND_TIMEOUT_MS = 900_000;
 const LOCK_WAIT_MS = 15_000;
-const LOCK_STALE_MS = 15 * 60_000;
+// Only an unreadable/corrupt lock (no usable pid) older than this window is
+// reclaimed; a live pid is never stolen however long it has been running.
+const LOCK_CORRUPT_STALE_MS = 15 * 60_000;
 
 // Documentation-only paths. roadmap.json is deliberately NOT here: it is the
 // machine-readable projection consumed by minepanel-site, so a change to it
@@ -88,15 +90,22 @@ const runStep = (command, args, cwd) => {
   return { ok: true, elapsed, output: '' };
 };
 
-const hashFiles = (root, relativeFiles) => {
+const gitBlob = (root, oid, relative) => {
+  const result = spawnSync('git', ['cat-file', 'blob', `${oid}:${relative}`], {
+    cwd: root,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return result.status === 0 ? result.stdout : null;
+};
+
+// Hook/checker files are hashed from the pushed OID tree (git objects), not
+// from the working tree, so the cache key describes the tree being validated.
+export const hashFilesAtOid = (root, oid, relativeFiles) => {
   const hash = crypto.createHash('sha256');
   for (const relative of relativeFiles) {
     hash.update(relative);
-    try {
-      hash.update(fs.readFileSync(path.join(root, relative)));
-    } catch {
-      hash.update('missing');
-    }
+    const blob = gitBlob(root, oid, relative);
+    hash.update(blob === null ? 'missing' : blob);
   }
   return hash.digest('hex');
 };
@@ -106,7 +115,7 @@ const toolFingerprint = () => {
   return [os.platform(), os.arch(), process.versions.node, bun.status === 0 ? bun.stdout.trim() : 'bun-missing'].join('|');
 };
 
-const HASHED_FILES = [
+export const HASHED_FILES = [
   '.githooks/pre-push',
   'scripts/pre-push.mjs',
   'scripts/install-git-hooks.mjs',
@@ -114,11 +123,11 @@ const HASHED_FILES = [
   'package.json',
 ];
 
-const cacheKey = (root, entry, scope) =>
+export const cacheKey = (root, entry, scope) =>
   crypto
     .createHash('sha256')
     .update(JSON.stringify({ schema: SCHEMA, version: VALIDATION_VERSION, tier: entry.tier, oid: entry.oid, scope }))
-    .update(hashFiles(root, HASHED_FILES))
+    .update(hashFilesAtOid(root, entry.oid, HASHED_FILES))
     .update(toolFingerprint())
     .digest('hex')
     .slice(0, 32);
@@ -141,36 +150,62 @@ const writeCache = (file, payload) => {
   fs.renameSync(tmp, file);
 };
 
-const acquireLock = (cacheRoot) => {
+const isPidAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM means the process exists but belongs to another user.
+    return error instanceof Error && error.code === 'EPERM';
+  }
+};
+
+// A held lock is only reclaimed when its pid is no longer alive. A live pid is
+// respected however long it has been running (no time-based steal), so two
+// validations never run concurrently on a slow host. A corrupt/unreadable lock
+// without a usable pid is reclaimed only after LOCK_CORRUPT_STALE_MS.
+export const acquireLock = (cacheRoot, options = {}) => {
+  const waitMs = options.waitMs ?? LOCK_WAIT_MS;
+  const corruptStaleMs = options.corruptStaleMs ?? LOCK_CORRUPT_STALE_MS;
+  const now = options.now ?? (() => Date.now());
   const lockFile = path.join(cacheRoot, 'lock.json');
   fs.mkdirSync(cacheRoot, { recursive: true });
-  const deadline = Date.now() + LOCK_WAIT_MS;
+  const deadline = now() + waitMs;
   for (;;) {
     try {
       const fd = fs.openSync(lockFile, 'wx', 0o600);
-      fs.writeSync(fd, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }));
+      fs.writeSync(fd, JSON.stringify({ pid: process.pid, startedAt: new Date(now()).toISOString() }));
       fs.closeSync(fd);
       return lockFile;
     } catch {
+      let holderPid = null;
+      let stale = false;
+      let stat = null;
       try {
-        const stat = fs.statSync(lockFile);
+        stat = fs.statSync(lockFile);
+      } catch {
+        // lock disappeared between attempts: retry acquisition immediately
+        continue;
+      }
+      try {
         const held = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
-        const alive = typeof held.pid === 'number' && (() => {
-          try {
-            process.kill(held.pid, 0);
-            return true;
-          } catch {
-            return false;
-          }
-        })();
-        if (!alive || Date.now() - stat.mtimeMs > LOCK_STALE_MS) {
-          fs.rmSync(lockFile, { force: true });
-          continue;
+        if (typeof held.pid === 'number' && Number.isInteger(held.pid)) {
+          holderPid = held.pid;
+          stale = !isPidAlive(holderPid);
+        } else {
+          stale = now() - stat.mtimeMs > corruptStaleMs;
         }
       } catch {
-        // lock disappeared or is unreadable: retry acquisition
+        stale = now() - stat.mtimeMs > corruptStaleMs;
       }
-      if (Date.now() > deadline) throw new Error(`another pre-push validation holds ${lockFile}`);
+      if (stale) {
+        fs.rmSync(lockFile, { force: true });
+        continue;
+      }
+      if (now() > deadline) {
+        const holder = holderPid === null ? '' : ` (pid ${holderPid})`;
+        throw new Error(`another pre-push validation holds ${lockFile}${holder}; wait for it to finish`);
+      }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
     }
   }
@@ -178,6 +213,19 @@ const acquireLock = (cacheRoot) => {
 
 const releaseLock = (lockFile) => {
   if (lockFile) fs.rmSync(lockFile, { force: true });
+};
+
+// Files the pushed tree must contain for the hook to validate it at all; a
+// branch that predates the local-gates contract fails closed instead of
+// silently skipping validation.
+const assertTargetTree = (root, oid, tier) => {
+  const required = ['.githooks/pre-push', 'scripts/check-docs.mjs'];
+  if (tier !== 'docs') required.push('scripts/pre-push.mjs', 'package.json');
+  for (const relative of required) {
+    if (git(root, ['cat-file', '-e', `${oid}:${relative}`]).status !== 0) {
+      throw new Error(`target commit ${oid} lacks ${relative}; branch predates the local pre-push contract, merge or rebase onto the default branch`);
+    }
+  }
 };
 
 const FULL_STEPS = (docsScript) => [
@@ -269,6 +317,7 @@ const main = () => {
         continue;
       }
       log(`${check.ref} ${check.oid.slice(0, 12)} ${check.tier} gate (${check.reason})`);
+      assertTargetTree(root, check.oid, check.tier);
       const tmp = path.join(cacheRoot, 'tmp', `${check.oid.slice(0, 12)}-${crypto.randomBytes(4).toString('hex')}`);
       tempDirs.push(tmp);
       const added = git(root, ['worktree', 'add', '--detach', tmp, check.oid]);
@@ -277,7 +326,8 @@ const main = () => {
         return;
       }
       fs.mkdirSync(path.join(cacheRoot, 'cache', check.tier), { recursive: true });
-      const docsScript = path.join(root, 'scripts', 'check-docs.mjs');
+      // Run the pushed tree's own documentation checker against the pushed tree.
+      const docsScript = path.join(tmp, 'scripts', 'check-docs.mjs');
       const steps = check.tier === 'docs' ? DOCS_STEPS(docsScript) : FULL_STEPS(docsScript);
       if (check.tier === 'full') log('parity (Playwright) is not part of the local hook: it needs network access to live roadmap URLs; see DEVELOPMENT.md');
       const ok = runSteps(tmp, steps);
