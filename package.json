@@ -13,7 +13,10 @@
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
     "typecheck": "tsc -b --pretty false",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:docs": "node scripts/check-docs.mjs",
+    "hooks:install": "node scripts/install-git-hooks.mjs --install",
+    "hooks:check": "node scripts/install-git-hooks.mjs --check"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.80.10",
