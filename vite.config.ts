@@ -53,6 +53,9 @@ export default defineConfig({
     },
   },
   test: {
+    // Application specs only: scripts/*.test.mjs are node:test suites for the
+    // local gate scripts and run under `bun run test:scripts`, not Vitest.
+    include: ['src/**/*.{test,spec}.{ts,tsx}'],
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],

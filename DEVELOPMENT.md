@@ -30,13 +30,29 @@ Install with `bun install --frozen-lockfile`; keep `bun.lock` synchronized when 
 | Production build | `bun run build` (`tsc -b` then `vite build` → `dist/`) |
 | Typecheck | `bun run typecheck` |
 | Lint (zero warnings) | `bun run lint` |
-| Unit tests | `bun run test` (Vitest, jsdom) |
+| Unit tests (Vitest, jsdom, `src/**/*.spec.ts(x)`) | `bun run test` |
 | Preview the build | `bun run preview` |
+| Documentation integrity | `bun run check:docs` |
+| Gate script tests (`node --test`) | `bun run test:scripts` |
+| Install the local pre-push hook | `bun run hooks:install` |
+| Verify the local pre-push hook | `bun run hooks:check` |
 
-CI (`.github/workflows/ci.yml`) runs `bun install --frozen-lockfile`, `typecheck`, `lint`, `test`,
-`build` on pull requests and on `master` pushes. Documentation-only changes to `README.md`,
-`SPEC.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `DEVELOPMENT.md`, `AGENTS.md`, `roadmap.json`, `LICENSE`
-or `.github/FUNDING.yml` skip CI, so those changes need local validation instead of a green run.
+CI (`.github/workflows/ci.yml`) classifies the changed paths first and then runs only what applies:
+
+| Changed paths | Jobs |
+|---------------|------|
+| Documentation only (`README.md`, `SPEC.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `DEVELOPMENT.md`, `AGENTS.md`, `LICENSE`, `docs/**`, `.github/FUNDING.yml`, `.vscode/**`) | `docs` — `bun run check:docs` (inline, reference-style, angle-bracket and root-absolute Markdown links, repository paths quoted in the docs including `path:line`, `roadmap.json` structure) and `bun run test:scripts` |
+| Anything else | `test` — `bun install --frozen-lockfile`, `typecheck`, `lint`, `test`, `build`, `check:docs`, `test:scripts` |
+
+`roadmap.json` is deliberately not documentation-only for CI: it is the machine-readable projection
+consumed by `minepanel-site`, so a change to it runs the full gate. An empty diff never leaves every
+job skipped: the classifier falls back to `code=true` when neither selector matched, and the `gate`
+job rejects a run where no gate was selected (`code` and `docs` both false), a selected job that did
+not succeed, and an unselected job that was not `skipped`. Unknown or unclassifiable diffs (tag
+pushes, missing base commit, diff failure) fall back to running both jobs. Pull-request runs cancel
+superseded runs of the same ref; pushes to `master` serialize so an in-flight validation is never
+cancelled. The Bun install cache (`~/.bun/install/cache`) is cached by `bun.lock` hash in the `test`
+job. The `gate` job is the single always-run aggregate status for branch protection.
 
 ---
 
@@ -66,6 +82,9 @@ registered as an authorized JavaScript origin.
 
 Notes:
 
+* Development builds prepend one pinned in-memory mock panel (`Stonepine Survival`) backed by the
+  in-browser mock fetch shim in `src/dev/`. It is not written to IndexedDB, is hidden in production and
+  test builds, and real panels added through the form are stored normally after it.
 * `localhost` is the only non-HTTPS origin accepted, and only in development builds
   (`import.meta.env.DEV`). Production validation rejects it.
 * A backend on a plain HTTP LAN address cannot be added from a production build of the dashboard,
@@ -106,6 +125,37 @@ observable behaviour — rendered state, calls made, cache outcomes — not impl
 
 For UI changes, verify against the actual running application rather than trusting type checks: start
 `bun run dev` with a backend configured and exercise the changed surface.
+
+---
+
+## 6.5 Local pre-push gate
+
+`.githooks/pre-push` (tracked, executable) runs `scripts/pre-push.mjs`. Install the shared dispatcher
+once per clone or worktree tree with `bun run hooks:install` (same as
+`node scripts/install-git-hooks.mjs --install`); `bun run hooks:check` verifies it. The dispatcher
+lives in the repository's common hooks directory, is shared by every linked worktree, resolves the
+active worktree at push time and never modifies `core.hooksPath` (local or global). One existing
+legacy `pre-push` hook is preserved as `pre-push.pre-minepanel-legacy` and chained; older preserved
+hooks are archived as `pre-push.pre-minepanel-legacy-<hash>` and never run. Never bypass the hook
+with `--no-verify`: CI remains the authority.
+
+The hook validates the outgoing OID(s) reported by git on stdin, materialised in a temporary
+detached worktree, so a dirty checkout or `HEAD != tip` is fine. The pushed tree's own
+`scripts/check-docs.mjs` runs against the pushed tree; a target tree that lacks the tracked hook or
+the checker fails closed instead of skipping validation:
+
+| Classified change | Hook tier |
+|-------------------|-----------|
+| Documentation only (same list as CI) | `check:docs` (coverage `docs`) |
+| Anything else, new branches, tags, multiple refs, unknown base | `bun install --frozen-lockfile`, `check:docs`, `typecheck`, `lint`, `test`, `build` |
+
+The per-repository lock is only reclaimed when its recorded pid is no longer alive (a live pid is
+respected however long it runs); a corrupt lock without a usable pid is reclaimed after 15 minutes.
+Successful runs are cached per commit under
+`${XDG_CACHE_HOME:-~/.cache}/minepanel-pre-push/pwa-<repo-key>/cache/<tier>/`; the key covers the OID,
+the changed paths, the hook and checker files read from the pushed OID tree (not the working tree)
+and the local Node/Bun versions. Failures are never cached. The Playwright-free gates above are the
+whole local gate for this repository: there is no browser or network dependency in `minepanel-pwa`.
 
 ---
 

@@ -50,9 +50,14 @@ src/
     panel/            overview, account, security, sign-in, two-factor, password change, setup
       servers/        list, create, detail, access section, requestable discovery, pollers
       admin/          user list and user detail
-  components/         app frame, panel route, panel shell, metrics panel, Google link control, ui/
+  components/         app frame, panel route, panel shell, metrics panel, Google link control,
+                      add-panel-form, ui/
+    ui/               button, field, alert, empty-state, registry-empty-state, confirm-dialog,
+                      spinner, brand, page-heading, saved-panel-card, metric-tile, section-card,
+                      server-row, server-status-chip, state-screen
+  dev/                development-only pinned mock panel, registry wrapper and in-browser fetch shim
   pwa/                service-worker registration and update prompt
-  styles/             semantic design tokens and global CSS
+  styles/             semantic design tokens, global CSS and PWA component styles
 public/               _headers (CSP/security/cache), _redirects (SPA fallback), icons, fonts
 ```
 
@@ -100,6 +105,36 @@ state into another.
 `PanelShell` renders the authenticated chrome and, from the session state, exactly one of: a loading
 state, the sign-in page (or the setup page on the setup route), the two-factor page, the
 password-change page, an approval/ban blocked screen, or an error screen.
+
+---
+
+### 4.1 UI composition
+
+Two app surfaces share the same square pixel vocabulary, semantic tokens and `ui/` components:
+
+* **Registry workspace** (`AppFrame`, `HomePage`, `AddPanelPage`): the shared `AddPanelForm`
+  performs origin validation, the capability probe and the local registry save from either the home
+  workspace or `/add`. Saved backends render through `SavedPanelCard` with explicit Open panel and
+  Remove actions.
+* **Panel workspace** (`PanelShell`, `OverviewPage`, `ServerListPage`): the shell renders a desktop
+  sidebar or a mobile header, drawer and bottom navigation from the same navigation data.
+  `OverviewPage` composes `PageHeading`, `MetricTile` and `SectionCard`; server lists render
+  `ServerRow` + `ServerStatusChip`. `SystemMetricsPanel` uses `MetricTile` for ADMIN host telemetry.
+
+Inline `Alert` feedback, native `ConfirmDialog` confirmations and full-page `StateScreen` errors
+share the same framed surface and explicit text labels as the shell. `ConfirmDialog` remains the
+only path for destructive actions and keeps the browser-native focus trap and Escape handling.
+`RegistryEmptyState` renders the zero-saved-panel workspace state without involving the dev-only
+mock panel.
+
+In development builds only (`import.meta.env.DEV` and not test mode), `DevMockRegistry` prepends one
+in-memory mock panel before the real IndexedDB records. `PanelRoute` injects the in-browser mock fetch
+implementation only for that mock identity; the mock record is never written to IndexedDB and real
+panels added from the form remain stored normally after it. Production builds use the plain
+`InstanceRegistry` and the real backend fetcher only.
+
+The UI classes are additive to the behavioural contracts in `SPEC.md`: the registry still persists
+metadata only, and panel-scoped state remains owned by the session/query boundaries above.
 
 ---
 

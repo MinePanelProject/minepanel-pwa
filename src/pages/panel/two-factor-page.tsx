@@ -4,6 +4,7 @@ import { usePanelSession, useSessionController } from '@/auth/panel-session-cont
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import { PageHeading } from '@/components/ui/page-heading';
 
 const cooldownMs = 15 * 60 * 1000;
 const tokenPattern = /^(?:\d{6}|[a-f0-9]{8}-[a-f0-9]{8})$/;
@@ -53,8 +54,13 @@ export const TwoFactorPage = (): React.JSX.Element => {
   if (state.kind !== 'two-factor-pending') return <Alert kind="warning">Two-factor verification is no longer pending.</Alert>;
 
   return (
-    <section className="mx-auto grid w-full max-w-md gap-6 panel-surface p-6 umami-replay-block" aria-labelledby="two-factor-heading">
-      <div className="grid gap-2"><h1 className="page-title" id="two-factor-heading">Two-factor verification</h1><p className="text-sm text-ink-muted">Enter a current authenticator code or one backup code.</p></div>
+    <section className="pwa-detail-panel umami-replay-block mx-auto w-full max-w-md" aria-labelledby="two-factor-heading">
+      <PageHeading
+        id="two-factor-heading"
+        kicker="[ TWO-FACTOR ]"
+        title="Two-factor verification"
+        description="Enter a current authenticator code or one backup code."
+      />
       {error ? <Alert kind="error" role="alert">{error}</Alert> : null}
       {coolingDown ? <Alert kind="warning" role="status">Try again in {secondsRemaining} seconds.</Alert> : null}
       <form className="grid gap-4" onSubmit={(event) => void submit(event)}>

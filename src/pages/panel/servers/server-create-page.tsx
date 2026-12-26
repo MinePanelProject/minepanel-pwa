@@ -18,6 +18,7 @@ import { usePanelSession } from '@/auth/panel-session-context';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import { PageHeading } from '@/components/ui/page-heading';
 
 const resourceFeedback = (error: unknown): string => {
   if (!(error instanceof BackendApiError) || error.status !== 422 || error.code !== 'InsufficientResources') {
@@ -91,13 +92,16 @@ export const ServerCreatePage = (): React.JSX.Element => {
 
   const serverListPath = `/panel/${instanceId ?? panel.id}/servers`;
   return (
-    <section aria-labelledby="create-server-heading" className="max-w-3xl">
-      <Link className="text-sm font-bold text-accent" to={serverListPath}>← All servers</Link>
-      <div className="panel-surface mt-5 p-5 sm:p-7">
-        <p className="pixel-label text-xs text-accent">[ Administrator ]</p>
-        <h1 className="page-title mt-3" id="create-server-heading">Create server</h1>
-        <p className="mt-3 text-sm leading-6 text-ink-muted">The panel remains authoritative for every server constraint and resource check.</p>
-        <form className="mt-7 grid gap-5 sm:grid-cols-2" onSubmit={submit}>
+    <section aria-labelledby="create-server-heading" className="pwa-page-stack max-w-3xl">
+      <Link className="pwa-back-link" to={serverListPath}>← All servers</Link>
+      <div className="pwa-detail-panel">
+        <PageHeading
+          id="create-server-heading"
+          kicker="[ ADMINISTRATOR ]"
+          title="Create server"
+          description="The panel remains authoritative for every server constraint and resource check."
+        />
+        <form className="grid gap-5 sm:grid-cols-2" onSubmit={submit}>
           <Field id="name" label="Server name" name="name" required minLength={1} maxLength={50} hint="1–50 characters." />
           <Field as="select" id="provider" label="Provider" name="provider" defaultValue="PAPER">{SERVER_PROVIDERS.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</Field>
           <Field id="version" label="Version" name="version" required pattern="\d+\.\d+(\.\d+)?" placeholder="1.21.1" hint="Use major.minor or major.minor.patch." />

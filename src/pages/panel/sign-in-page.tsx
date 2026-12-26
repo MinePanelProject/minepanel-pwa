@@ -10,6 +10,7 @@ import { usePanelSession, useSessionController } from '@/auth/panel-session-cont
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import { PageHeading } from '@/components/ui/page-heading';
 
 type Mode = 'sign-in' | 'register';
 type GoogleState = 'idle' | 'collision';
@@ -120,11 +121,13 @@ export const SignInPage = (): React.JSX.Element => {
   };
 
   return (
-    <section className="mx-auto grid w-full max-w-md gap-6 panel-surface p-6 umami-replay-block" aria-labelledby="sign-in-heading">
-      <div className="grid gap-2">
-        <h1 className="page-title" id="sign-in-heading">{mode === 'sign-in' ? 'Sign in' : 'Create account'}</h1>
-        <p className="text-sm text-ink-muted">Use your MinePanel account for this selected panel.</p>
-      </div>
+    <section className="pwa-detail-panel umami-replay-block mx-auto w-full max-w-md" aria-labelledby="sign-in-heading">
+      <PageHeading
+        id="sign-in-heading"
+        kicker="[ PANEL SESSION ]"
+        title={mode === 'sign-in' ? 'Sign in' : 'Create account'}
+        description="Use your MinePanel account for this selected panel."
+      />
       {error ? <Alert kind="error" role="alert">{error}</Alert> : null}
       {message ? <Alert kind="success" role="status">{message}</Alert> : null}
       {googleState === 'collision' ? <Alert kind="warning" role="alert" title="Account already exists"><div className="grid gap-3"><p>This Google account matches an existing MinePanel account. Sign in with that account&rsquo;s email or username and password, then link Google from the Security page.</p></div></Alert> : null}

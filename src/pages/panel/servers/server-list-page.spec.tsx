@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ServerStatus } from '@/api/types';
-import { ServerStatusChip } from './server-list-page';
+import { ServerStatusChip } from '@/components/ui/server-status-chip';
 
 describe('ServerStatusChip', () => {
   it('renders a textual status alongside the secondary color dot for every backend status', () => {

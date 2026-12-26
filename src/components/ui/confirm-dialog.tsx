@@ -49,7 +49,8 @@ export const ConfirmDialog = ({
   return (
     <dialog
       ref={dialogRef}
-      className="panel-surface m-auto w-[min(28rem,calc(100vw-2rem))] p-0 text-ink backdrop:bg-black/75"
+      className="pwa-dialog"
+      data-tone={danger ? 'danger' : 'default'}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
@@ -57,11 +58,14 @@ export const ConfirmDialog = ({
       }}
       onClose={onCancel}
     >
-      <div className="p-6">
-        <p className="pixel-label text-xs text-accent">[ Confirm ]</p>
-        <h2 className="mt-3 text-xl font-bold">{title}</h2>
-        <div className="mt-4 text-sm leading-6 text-ink-muted">{children}</div>
-        <div className="mt-7 flex flex-wrap justify-end gap-3">
+      <div className="pwa-dialog-panel">
+        <div className="pwa-dialog-head">
+          <p className="pwa-panel-kicker">[ CONFIRM ]</p>
+          <span className="pwa-dialog-tag">{danger ? 'DESTRUCTIVE' : 'ACTION'}</span>
+        </div>
+        <h2 className="pwa-dialog-title">{title}</h2>
+        <div className="pwa-dialog-body">{children}</div>
+        <div className="pwa-dialog-actions">
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </Button>

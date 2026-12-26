@@ -3,52 +3,16 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { getApiErrorMessage } from '@/api/errors';
 import { panelKeys } from '@/api/query-keys';
-import type { Server, ServerStatus } from '@/api/types';
 import { usePanelSession } from '@/auth/panel-session-context';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { PageHeading } from '@/components/ui/page-heading';
+import { ServerRow } from '@/components/ui/server-row';
 import { Spinner } from '@/components/ui/spinner';
 import { RequestableServersSection } from './requestable-servers-section';
 
 const PAGE_SIZE = 20;
-
-const statusDotClass: Record<ServerStatus, string> = {
-  STOPPED: 'status-dot--neutral',
-  CREATING: 'status-dot--warning',
-  STARTING: 'status-dot--warning',
-  RUNNING: '',
-  STOPPING: 'status-dot--warning',
-  ERROR: 'status-dot--danger',
-};
-
-export const ServerStatusChip = ({ status }: { status: ServerStatus }): React.JSX.Element => (
-  <span className="status-chip inline-flex items-center gap-2 border-2 border-line-strong bg-surface-raised px-2 py-1 font-mono text-xs font-bold text-ink">
-    <span className={`status-dot ${statusDotClass[status]}`} aria-hidden="true" />
-    {status}
-  </span>
-);
-
-const ServerCard = ({ server, detailPath }: { server: Server; detailPath: string }): React.JSX.Element => (
-  <li className="panel-surface flex min-w-0 flex-col gap-5 p-5">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
-        <h2 className="break-words text-xl font-bold text-ink">{server.name}</h2>
-        <p className="mt-1 font-mono text-sm text-ink-muted">{server.provider} {server.version}</p>
-      </div>
-      <ServerStatusChip status={server.status} />
-    </div>
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
-      <div><dt className="text-ink-faint">Port</dt><dd className="mt-1 font-bold text-ink">{server.port}</dd></div>
-      <div><dt className="text-ink-faint">Memory</dt><dd className="mt-1 font-bold text-ink">{server.memoryLimitMb} MB</dd></div>
-      <div><dt className="text-ink-faint">Access</dt><dd className="mt-1 font-bold text-ink">{server.accessType}</dd></div>
-      <div><dt className="text-ink-faint">Players</dt><dd className="mt-1 font-bold text-ink">{server.maxPlayers}</dd></div>
-    </dl>
-    <Link className="mp-button mp-button-primary inline-flex items-center px-4 py-2 no-underline" to={detailPath}>
-      View server
-    </Link>
-  </li>
-);
 
 export const ServerListPage = (): React.JSX.Element => {
   const { instanceId } = useParams();
@@ -80,34 +44,80 @@ export const ServerListPage = (): React.JSX.Element => {
   const canCreate = profile.role === 'ADMIN';
 
   return (
-    <section aria-labelledby="servers-heading" className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="pixel-label text-xs text-accent">[ Server management ]</p>
-          <h1 className="page-title mt-3" id="servers-heading">Servers</h1>
-        </div>
-        {canCreate ? <Link className="mp-button mp-button-primary inline-flex items-center px-4 py-2 no-underline" to={`${basePath}/new`}>Create server</Link> : null}
+    <section aria-labelledby="servers-heading" className="pwa-page-stack">
+      <div className="pwa-overview-head">
+        <PageHeading kicker="[ SERVER MANAGEMENT ]" title="Servers" id="servers-heading" />
+        {canCreate ? (
+          <Link className="mp-button mp-button-primary inline-flex items-center px-4 py-2 no-underline" to={`${basePath}/new`}>
+            Create server
+          </Link>
+        ) : null}
       </div>
 
-      {query.isLoading ? <div className="flex items-center gap-3 text-ink-muted"><Spinner /> Loading servers…</div> : null}
-      {query.isError ? <Alert kind="error" title="Servers unavailable">{getApiErrorMessage(query.error)}</Alert> : null}
+      {query.isLoading ? (
+        <div className="flex items-center gap-3 text-ink-muted">
+          <Spinner /> Loading servers…
+        </div>
+      ) : null}
+      {query.isError ? (
+        <Alert kind="error" title="Servers unavailable">
+          {getApiErrorMessage(query.error)}
+        </Alert>
+      ) : null}
       {query.data && query.data.data.length === 0 ? (
         <EmptyState
           title="No servers available"
-          description={canCreate ? 'Create the first server for this panel.' : 'You do not currently have access to any servers.'}
-          action={canCreate ? <Link className="mp-button mp-button-primary inline-flex items-center px-4 py-2 no-underline" to={`${basePath}/new`}>Create server</Link> : undefined}
+          description={
+            canCreate ? 'Create the first server for this panel.' : 'You do not currently have access to any servers.'
+          }
+          action={
+            canCreate ? (
+              <Link className="mp-button mp-button-primary inline-flex items-center px-4 py-2 no-underline" to={`${basePath}/new`}>
+                Create server
+              </Link>
+            ) : undefined
+          }
         />
       ) : null}
       {query.data && query.data.data.length > 0 ? (
         <>
-          <p className="text-sm text-ink-muted" aria-live="polite">{query.data.total} server{query.data.total === 1 ? '' : 's'} available</p>
-          <ul className="grid gap-4 md:grid-cols-2" aria-label="Servers">
-            {query.data.data.map((server) => <ServerCard key={server.id} server={server} detailPath={`${basePath}/${server.id}`} />)}
+          <p className="pwa-list-summary" aria-live="polite">
+            {query.data.total} server{query.data.total === 1 ? '' : 's'} available
+          </p>
+          <ul className="pwa-server-list" aria-label="Servers">
+            {query.data.data.map((server) => (
+              <li key={server.id}>
+                <ServerRow server={server} detailPath={`${basePath}/${server.id}`} />
+              </li>
+            ))}
           </ul>
-          {query.data.total > PAGE_SIZE ? <div className="flex flex-wrap items-center gap-3"><Button variant="secondary" disabled={offset === 0 || query.isFetching} onClick={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}>Previous page</Button><span className="text-sm text-ink-muted" aria-live="polite">Showing {offset + 1}–{Math.min(offset + query.data.data.length, query.data.total)} of {query.data.total}</span><Button variant="secondary" disabled={offset + PAGE_SIZE >= query.data.total || query.isFetching} onClick={() => setOffset((current) => current + PAGE_SIZE)}>Next page</Button></div> : null}
+          {query.data.total > PAGE_SIZE ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="secondary"
+                disabled={offset === 0 || query.isFetching}
+                onClick={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
+              >
+                Previous page
+              </Button>
+              <span className="pwa-list-summary" aria-live="polite">
+                Showing {offset + 1}–{Math.min(offset + query.data.data.length, query.data.total)} of{' '}
+                {query.data.total}
+              </span>
+              <Button
+                variant="secondary"
+                disabled={offset + PAGE_SIZE >= query.data.total || query.isFetching}
+                onClick={() => setOffset((current) => current + PAGE_SIZE)}
+              >
+                Next page
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : null}
-      <Button className="w-fit" variant="secondary" onClick={() => void query.refetch()} disabled={query.isFetching}>Refresh servers</Button>
+      <Button className="w-fit" variant="secondary" onClick={() => void query.refetch()} disabled={query.isFetching}>
+        Refresh servers
+      </Button>
 
       <RequestableServersSection />
     </section>
