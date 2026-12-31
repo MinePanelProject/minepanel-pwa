@@ -5,10 +5,8 @@ deployed as a static app on Cloudflare Pages.
 
 Related repositories:
 
-- [`minepanel-backend`](https://github.com/MinePanelProject/minepanel-backend) - the operator-owned
-  NestJS API, PostgreSQL, Caddy and Docker runtime.
-- [`minepanel-site`](https://github.com/MinePanelProject/minepanel-site) - the public site at
-  `https://minepanel.xyz`.
+- [`minepanel-backend`](https://github.com/MinePanelProject/minepanel-backend): the operator-owned NestJS API, PostgreSQL, Caddy and Docker runtime
+- [`minepanel-site`](https://github.com/MinePanelProject/minepanel-site): the public site at `https://minepanel.xyz`
 
 ## Direct browser-to-backend model
 
@@ -32,16 +30,21 @@ origins and are rejected by the backend's CSRF check.
 
 ## What it does today
 
-A static installable PWA that manages multiple saved public HTTPS backends through capability
-discovery: local sign-in with registration and approval states, Google sign-in and account linking,
-TOTP with backup codes, password change, session revocation, first-admin setup; server lists, details,
-creation, deletion and lifecycle actions; `OPEN`/`REQUEST`/`PRIVATE` access with requests, approvals
-and requestable-server discovery; admin user management and MOD permission grants; and ADMIN host
-metrics over cookie-authenticated WebSocket.
+A static installable PWA that manages multiple saved public HTTPS backends through capability discovery:
+
+- local sign-in with registration and approval states, Google sign-in and account linking, TOTP with backup codes, password change, session revocation, first-admin setup
+- server list, details, creation, deletion and lifecycle actions
+- `OPEN` / `REQUEST` / `PRIVATE` access with requests, approvals and requestable-server discovery
+- admin user management and MOD permission grants
+- ADMIN host metrics over cookie-authenticated WebSocket
 
 Hosted sign-in requires a secure browser context with Web Locks and a browser supporting the
 backend's CHIPS `Partitioned` cookies. The dashboard refuses to run an unsafe session when those are
 missing, and it cannot independently prove partitioned-cookie behaviour for every backend origin.
+
+**Status:** dashboard shell, hosted authentication and dashboard management are shipped (phases 1-2
+complete). Operations (console stream, backups and scheduled tasks, notifications, file manager,
+player management, plugin/mod management) are phase 3, not started yet. See [`ROADMAP.md`](./ROADMAP.md).
 
 ## Documentation
 
@@ -64,16 +67,8 @@ bun run dev        # Vite dev server at http://localhost:5173
 Set the backend's `CORS_ORIGIN` to the exact Vite origin to use a local backend; production builds only
 accept browser-trusted public HTTPS origins.
 
-| Command | Purpose |
-|---------|---------|
-| `bun run dev` | Start the Vite development server |
-| `bun run build` | Type-check and build to `dist/` |
-| `bun run typecheck` | TypeScript project checks |
-| `bun run lint` | ESLint with zero warnings allowed |
-| `bun run test` | Vitest suite |
-| `bun run preview` | Serve the production build locally |
-
-Full environment setup, build inputs (`VITE_GOOGLE_CLIENT_ID`), test layout and validation gates:
+Run `bun run typecheck`, `bun run lint`, `bun run test` and `bun run build` before proposing a change;
+full environment setup, build inputs (`VITE_GOOGLE_CLIENT_ID`) and validation gates are in
 [`DEVELOPMENT.md`](./DEVELOPMENT.md). GitHub Actions runs frozen install, typecheck, lint, tests and
 build on pull requests and on `master` pushes.
 
@@ -89,4 +84,4 @@ self-hosted Umami analytics origin (scripts only).
 
 ## License
 
-MIT - see [LICENSE](./LICENSE).
+MIT. See [LICENSE](./LICENSE).
